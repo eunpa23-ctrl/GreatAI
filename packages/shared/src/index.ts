@@ -2,6 +2,7 @@ export type {
   AdapterMode,
   AgentHealth,
   AgentId,
+  AgentRole,
   CreateSessionRequest,
   DoctorReport,
   GitDiffSnapshot,
@@ -24,4 +25,7 @@ export type {
   SessionStreamEvent,
   UpdateSessionSettingsRequest,
   UserInterventionRequest,
+  WorkflowPreset,
 } from './types.js';
+
+export { WORKFLOW_PRESETS } from './presets.js';

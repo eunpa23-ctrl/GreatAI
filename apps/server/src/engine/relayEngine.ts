@@ -1,6 +1,8 @@
+import { existsSync } from 'node:fs';
 import type {
   AdapterMode,
   AgentId,
+  AgentRole,
   CreateSessionRequest,
   GitDiffSnapshot,
   HandoffPayload,
@@ -13,6 +15,7 @@ import type {
   UpdateSessionSettingsRequest,
   UserInterventionRequest,
 } from '@great-ai/shared';
+import { expandHomePath } from '../adapters/processRunner.js';
 import { createAdapterRegistry } from '../adapters/registry.js';
 import type { CliAdapter } from '../adapters/types.js';
 import { SessionStore } from '../store/sessionStore.js';
@@ -34,6 +37,12 @@ export interface RelayEngineOptions {
   store: SessionStore;
   adapterFactory?: (mode: AdapterMode) => Record<AgentId, CliAdapter>;
   diffCollector?: (cwd: string) => Promise<GitDiffSnapshot>;
+}
+
+function getAgentRole(agent: AgentId, roles: PipelineRoles): AgentRole {
+  if (agent === roles.coder) return 'coder';
+  if (agent === roles.reviewer) return 'reviewer';
+  return 'planner';
 }
 
 function getRoleTag(
@@ -107,7 +116,7 @@ export class RelayEngine {
   createSession(req: CreateSessionRequest): SessionDetail {
     const goal = req.goal.trim();
     const title = req.title?.trim() || (goal.length > 48 ? `${goal.slice(0, 45)}...` : goal);
-    const cwd = req.cwd?.trim() || process.cwd();
+    const cwd = expandHomePath(req.cwd);
     const adapterMode: AdapterMode = req.adapterMode === 'cli' ? 'cli' : 'mock';
     const executionMode = req.executionMode === 'step' ? 'step' : 'auto';
     const roles: PipelineRoles = {
@@ -432,12 +441,34 @@ export class RelayEngine {
           latestDiff,
         });
 
+        if (running.adapterMode === 'cli' && !existsSync(running.cwd)) {
+          const errorMsg = `작업 폴더를 찾을 수 없습니다: '${running.cwd}'. 폴더를 먼저 생성하거나 존재하는 경로를 선택하세요.`;
+          const sysMsg = this.store.addMessage({
+            sessionId,
+            sender: 'system',
+            roleTag: '시스템',
+            content: errorMsg,
+          });
+          this.emit(sessionId, { type: 'message_added', message: sysMsg });
+
+          const failed = this.store.updateSession(sessionId, {
+            status: 'failed',
+            activeAgent: null,
+            lastError: errorMsg,
+          });
+          this.emit(sessionId, { type: 'error', sessionId, message: errorMsg });
+          this.emit(sessionId, { type: 'session_updated', session: failed });
+          return;
+        }
+
         const registry = this.adapterFactory(running.adapterMode);
         const adapter = registry[nextAgent];
+        const role = getAgentRole(nextAgent, running.roles);
 
         const result = await adapter.run({
           prompt,
           cwd: running.cwd,
+          role,
           signal: controller.signal,
           onEvent: (event) => {
             this.emit(sessionId, { type: 'agent_event', sessionId, event });

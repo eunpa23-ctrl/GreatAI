@@ -76,4 +76,18 @@ describe('GreatAI server routes', () => {
     });
     expect(emptyPrompt.statusCode).toBe(400);
   });
+
+  it('GET /api/presets returns 4 Korean workflow presets', async () => {
+    app = await buildServer({ dbPath: ':memory:' });
+    const res = await app.inject({ method: 'GET', url: '/api/presets' });
+    expect(res.statusCode).toBe(200);
+    const presets = res.json<Array<{ id: string; title: string }>>();
+    expect(presets).toHaveLength(4);
+    expect(presets.map((p) => p.id)).toEqual([
+      'youtube-shorts',
+      'youtube-highlight',
+      'youtube-content-kit',
+      'general-vibe-coding',
+    ]);
+  });
 });

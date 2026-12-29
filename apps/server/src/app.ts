@@ -1,15 +1,16 @@
 import path from 'node:path';
 import cors from '@fastify/cors';
 import Fastify, { type FastifyInstance } from 'fastify';
-import type {
-  AdapterMode,
-  AgentId,
-  CreateSessionRequest,
-  PipelineRoles,
-  RunRequest,
-  SessionMode,
-  UpdateSessionSettingsRequest,
-  UserInterventionRequest,
+import {
+  WORKFLOW_PRESETS,
+  type AdapterMode,
+  type AgentId,
+  type CreateSessionRequest,
+  type PipelineRoles,
+  type RunRequest,
+  type SessionMode,
+  type UpdateSessionSettingsRequest,
+  type UserInterventionRequest,
 } from '@great-ai/shared';
 import { createAdapterRegistry, runDoctor } from './adapters/registry.js';
 import { RelayEngine } from './engine/relayEngine.js';
@@ -228,6 +229,10 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
     const query = request.query as { mode?: unknown };
     const mode = parseMode(query?.mode);
     return runDoctor(mode);
+  });
+
+  app.get('/api/presets', async () => {
+    return WORKFLOW_PRESETS;
   });
 
   app.post('/api/adapters/run', async (request, reply) => {

@@ -1,4 +1,11 @@
-import type { AgentId, MessageSender, SessionStatus } from '@great-ai/shared';
+import {
+  WORKFLOW_PRESETS,
+  type AgentId,
+  type MessageSender,
+  type PipelineRoles,
+  type SessionStatus,
+  type WorkflowPreset,
+} from '@great-ai/shared';
 
 export interface AgentMeta {
   id: MessageSender;
@@ -26,7 +33,7 @@ export const AGENT_META: Record<MessageSender, AgentMeta> = {
     id: 'agy',
     name: 'Antigravity',
     shortName: 'Antigravity',
-    cli: 'agy',
+    cli: 'agy -p',
     subscription: 'Google AI 구독',
     accentVar: 'var(--accent-agy)',
     accentClass: 'accent-agy',
@@ -60,27 +67,12 @@ export const AGENT_META: Record<MessageSender, AgentMeta> = {
   },
 };
 
-export interface PresetItem {
-  id: string;
-  title: string;
-  goal: string;
-  cwd: string;
-}
+export { WORKFLOW_PRESETS };
+export type { WorkflowPreset };
 
-export const SESSION_PRESETS: PresetItem[] = [
-  {
-    id: 'youtube-shorts',
-    title: '유튜브 쇼츠 자동 컷편집 & 자막기',
-    goal: '긴 촬영 원본 영상에서 무음 구간을 자동으로 제거하고 9:16 유튜브 쇼츠용 한글 자막을 입혀주는 파이썬 도구를 설계·구현·검수해줘.',
-    cwd: '~/projects/youtube-auto-shorts',
-  },
-  {
-    id: 'youtube-highlight',
-    title: '유튜브 롱폼 하이라이트 클립 추출기',
-    goal: '1시간 분량 유튜브 롱폼 영상에서 오디오 에너지 피크와 채팅 반응이 몰리는 Top 5 하이라이트 구간을 자동으로 추출하는 도구를 만들어줘.',
-    cwd: '~/projects/yt-highlight-extractor',
-  },
-];
+export function formatRoleChain(roles: PipelineRoles): string {
+  return `${AGENT_META[roles.planner].shortName} → ${AGENT_META[roles.coder].shortName} → ${AGENT_META[roles.reviewer].shortName}`;
+}
 
 export function formatSessionStatus(status: SessionStatus): {
   label: string;

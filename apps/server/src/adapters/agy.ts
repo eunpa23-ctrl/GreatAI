@@ -1,23 +1,29 @@
 import type { AgentHealth, RunResult } from '@great-ai/shared';
-import { getCommandVersion, resolveExecutable, runSubprocess } from './processRunner.js';
+import {
+  getCommandVersion,
+  resolveExecutable,
+  runSubprocess,
+  splitExtraArgs,
+} from './processRunner.js';
 import type { AdapterRunOptions, CliAdapter } from './types.js';
-
-function parsePrefixArgs(): string[] {
-  const raw = process.env.GREAT_AI_AGY_PREFIX_ARGS?.trim();
-  if (!raw) return [];
-  return raw.split(/\s+/).filter(Boolean);
-}
 
 export class AgyAdapter implements CliAdapter {
   readonly id = 'agy' as const;
   readonly name = 'Antigravity CLI';
   readonly command: string;
   readonly mode = 'cli' as const;
-  private readonly prefixArgs: string[];
+  private readonly extraArgs: string[];
 
-  constructor(command?: string, prefixArgs?: string[]) {
+  constructor(command?: string, extraArgs?: string[]) {
     this.command = command || process.env.GREAT_AI_AGY_BIN || 'agy';
-    this.prefixArgs = prefixArgs ?? parsePrefixArgs();
+    this.extraArgs =
+      extraArgs ??
+      splitExtraArgs(process.env.GREAT_AI_AGY_EXTRA_ARGS ?? process.env.GREAT_AI_AGY_PREFIX_ARGS);
+  }
+
+  buildArgs(prompt: string): string[] {
+    // Official headless mode uses `agy -p <prompt>` (bare `agy` launches interactive TUI).
+    return ['-p', ...this.extraArgs, prompt];
   }
 
   async checkHealth(): Promise<AgentHealth> {
@@ -28,7 +34,7 @@ export class AgyAdapter implements CliAdapter {
         name: this.name,
         command: this.command,
         installed: false,
-        message: `'${this.command}' 명령어를 찾을 수 없습니다. Antigravity CLI 설치 및 Google 계정 로그인 상태를 확인하세요.`,
+        message: `'${this.command}' 명령어를 찾을 수 없습니다. Antigravity CLI 설치 및 Google 구독 로그인 상태를 확인하세요. (호출 방식: agy -p)`,
       };
     }
     const version = await getCommandVersion(this.command);
@@ -39,12 +45,12 @@ export class AgyAdapter implements CliAdapter {
       installed: true,
       version,
       resolvedPath,
-      message: '사용 가능 (로컬 CLI 구독 연동)',
+      message: '사용 가능 (로컬 CLI 구독 연동 · agy -p 비대화형 모드)',
     };
   }
 
   async run(options: AdapterRunOptions): Promise<RunResult> {
-    const args = [...this.prefixArgs, options.prompt];
+    const args = this.buildArgs(options.prompt);
     return runSubprocess({
       agent: this.id,
       mode: this.mode,

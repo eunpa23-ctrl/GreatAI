@@ -3,6 +3,7 @@ import type {
   AdapterMode,
   AgentId,
   CreateSessionRequest,
+  PipelineRoles,
   Session,
   SessionMessage,
   SessionMode,
@@ -12,7 +13,8 @@ import type {
 import {
   AGENT_META,
   AGENT_ORDER,
-  SESSION_PRESETS,
+  WORKFLOW_PRESETS,
+  formatRoleChain,
   formatSessionStatus,
   formatTargetLabel,
   formatTime,
@@ -54,8 +56,10 @@ export default function ChatRoom({
   onIntervene,
 }: ChatRoomProps) {
   // Quick-start empty state controls
-  const [quickGoal, setQuickGoal] = useState(SESSION_PRESETS[0].goal);
-  const [quickCwd, setQuickCwd] = useState(SESSION_PRESETS[0].cwd);
+  const [quickGoal, setQuickGoal] = useState(WORKFLOW_PRESETS[0].goal);
+  const [quickCwd, setQuickCwd] = useState(WORKFLOW_PRESETS[0].defaultCwd);
+  const [quickRoles, setQuickRoles] = useState<PipelineRoles>(WORKFLOW_PRESETS[0].roles);
+  const [quickMaxLoops, setQuickMaxLoops] = useState(WORKFLOW_PRESETS[0].maxLoops);
   const [quickAdapterMode, setQuickAdapterMode] = useState<AdapterMode>('mock');
   const [quickExecutionMode, setQuickExecutionMode] = useState<SessionMode>('auto');
 
@@ -88,6 +92,8 @@ export default function ChatRoom({
     await onQuickStart({
       goal: quickGoal.trim(),
       cwd: quickCwd.trim() || undefined,
+      roles: quickRoles,
+      maxLoops: quickMaxLoops,
       adapterMode: quickAdapterMode,
       executionMode: quickExecutionMode,
       autoStart: true,
@@ -119,7 +125,7 @@ export default function ChatRoom({
             </div>
 
             <div className="preset-row">
-              {SESSION_PRESETS.map((preset) => (
+              {WORKFLOW_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
                   id={`preset-${preset.id}`}
@@ -127,11 +133,15 @@ export default function ChatRoom({
                   className="preset-chip"
                   onClick={() => {
                     setQuickGoal(preset.goal);
-                    setQuickCwd(preset.cwd);
+                    setQuickCwd(preset.defaultCwd);
+                    setQuickRoles(preset.roles);
+                    setQuickMaxLoops(preset.maxLoops);
                   }}
                 >
                   <strong>{preset.title}</strong>
-                  <span>{preset.cwd}</span>
+                  <span>
+                    {formatRoleChain(preset.roles)} · 최대 {preset.maxLoops}회 · {preset.defaultCwd}
+                  </span>
                 </button>
               ))}
             </div>

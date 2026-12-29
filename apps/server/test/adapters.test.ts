@@ -136,3 +136,86 @@ describe('CLI adapters health check', () => {
     }
   });
 });
+
+describe('Phase 4 adapter tuning helpers', () => {
+  it('expands home directory prefixes cleanly', async () => {
+    const { expandHomePath } = await import('../src/adapters/processRunner.js');
+    const { homedir } = await import('node:os');
+    const path = await import('node:path');
+
+    expect(expandHomePath('~')).toBe(homedir());
+    expect(expandHomePath('~/projects/yt')).toBe(path.join(homedir(), 'projects/yt'));
+    expect(expandHomePath('/abs/path')).toBe('/abs/path');
+    expect(expandHomePath('')).toBe(process.cwd());
+  });
+
+  it('splits extra args safely including quoted values', async () => {
+    const { splitExtraArgs } = await import('../src/adapters/processRunner.js');
+    expect(splitExtraArgs('--model "gpt-5" -c \'a=b c\'')).toEqual([
+      '--model',
+      'gpt-5',
+      '-c',
+      'a=b c',
+    ]);
+    expect(splitExtraArgs('  ')).toEqual([]);
+  });
+
+  it('builds role-aware args for Codex, headless -p for Agy, and text output for Claude', () => {
+    const codex = new CodexAdapter('codex', []);
+    expect(codex.buildArgs('plan prompt', 'planner')).toEqual([
+      'exec',
+      '--skip-git-repo-check',
+      '-s',
+      'read-only',
+      'plan prompt',
+    ]);
+    expect(codex.buildArgs('code prompt', 'coder')).toEqual([
+      'exec',
+      '--skip-git-repo-check',
+      '-s',
+      'workspace-write',
+      'code prompt',
+    ]);
+
+    const codexOverride = new CodexAdapter('codex', ['--sandbox', 'danger-full-access']);
+    expect(codexOverride.buildArgs('p', 'planner')).toEqual([
+      'exec',
+      '--skip-git-repo-check',
+      '--sandbox',
+      'danger-full-access',
+      'p',
+    ]);
+
+    const agy = new AgyAdapter('agy', ['--mode', 'fast']);
+    expect(agy.buildArgs('build it')).toEqual(['-p', '--mode', 'fast', 'build it']);
+
+    const claude = new ClaudeAdapter('claude', ['--no-session-persistence']);
+    expect(claude.buildArgs('review it')).toEqual([
+      '-p',
+      '--output-format',
+      'text',
+      '--no-session-persistence',
+      'review it',
+    ]);
+
+    const claudeOverride = new ClaudeAdapter('claude', ['--output-format=json']);
+    expect(claudeOverride.buildArgs('review it')).toEqual([
+      '-p',
+      '--output-format=json',
+      'review it',
+    ]);
+  });
+
+  it('returns clear error when cwd does not exist', async () => {
+    const result = await runSubprocess({
+      agent: 'agy',
+      mode: 'cli',
+      command: process.execPath,
+      args: ['-e', 'console.log("hi")'],
+      cwd: '/tmp/great-ai-definitely-does-not-exist-987654',
+    });
+
+    expect(result.exitCode).toBeNull();
+    expect(result.stderr).toContain('작업 폴더를 찾을 수 없습니다');
+  });
+});

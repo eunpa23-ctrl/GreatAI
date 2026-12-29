@@ -2,6 +2,7 @@ import type {
   AdapterMode,
   AgentHealth,
   AgentId,
+  AgentRole,
   RunEvent,
   RunResult,
 } from '@great-ai/shared';
@@ -9,6 +10,7 @@ import type {
 export interface AdapterRunOptions {
   prompt: string;
   cwd?: string;
+  role?: AgentRole;
   onEvent?: (event: RunEvent) => void;
   signal?: AbortSignal;
   timeoutMs?: number;

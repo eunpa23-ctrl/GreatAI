@@ -5,7 +5,7 @@ import type {
   CreateSessionRequest,
   SessionMode,
 } from '@great-ai/shared';
-import { AGENT_META, AGENT_ORDER, SESSION_PRESETS } from './agentMeta';
+import { AGENT_META, AGENT_ORDER, WORKFLOW_PRESETS, formatRoleChain } from './agentMeta';
 
 interface NewSessionModalProps {
   open: boolean;
@@ -20,14 +20,14 @@ export default function NewSessionModal({
   onClose,
   onCreate,
 }: NewSessionModalProps) {
-  const [goal, setGoal] = useState(SESSION_PRESETS[0].goal);
-  const [cwd, setCwd] = useState(SESSION_PRESETS[0].cwd);
+  const [goal, setGoal] = useState(WORKFLOW_PRESETS[0].goal);
+  const [cwd, setCwd] = useState(WORKFLOW_PRESETS[0].defaultCwd);
   const [adapterMode, setAdapterMode] = useState<AdapterMode>('mock');
   const [executionMode, setExecutionMode] = useState<SessionMode>('auto');
-  const [maxLoops, setMaxLoops] = useState(5);
-  const [planner, setPlanner] = useState<AgentId>('codex');
-  const [coder, setCoder] = useState<AgentId>('agy');
-  const [reviewer, setReviewer] = useState<AgentId>('claude');
+  const [maxLoops, setMaxLoops] = useState(WORKFLOW_PRESETS[0].maxLoops);
+  const [planner, setPlanner] = useState<AgentId>(WORKFLOW_PRESETS[0].roles.planner);
+  const [coder, setCoder] = useState<AgentId>(WORKFLOW_PRESETS[0].roles.coder);
+  const [reviewer, setReviewer] = useState<AgentId>(WORKFLOW_PRESETS[0].roles.reviewer);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -84,18 +84,24 @@ export default function NewSessionModal({
 
         <div className="modal-body">
           <div className="preset-row">
-            {SESSION_PRESETS.map((preset) => (
+            {WORKFLOW_PRESETS.map((preset) => (
               <button
                 key={preset.id}
                 type="button"
                 className="preset-chip"
                 onClick={() => {
                   setGoal(preset.goal);
-                  setCwd(preset.cwd);
+                  setCwd(preset.defaultCwd);
+                  setPlanner(preset.roles.planner);
+                  setCoder(preset.roles.coder);
+                  setReviewer(preset.roles.reviewer);
+                  setMaxLoops(preset.maxLoops);
                 }}
               >
                 <strong>{preset.title}</strong>
-                <span>{preset.cwd}</span>
+                <span>
+                  {formatRoleChain(preset.roles)} · 최대 {preset.maxLoops}회 · {preset.defaultCwd}
+                </span>
               </button>
             ))}
           </div>

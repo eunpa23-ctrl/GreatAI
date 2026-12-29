@@ -90,10 +90,23 @@ export type SessionStatus =
   | 'completed'
   | 'failed';
 
+export type AgentRole = 'planner' | 'coder' | 'reviewer';
+
 export interface PipelineRoles {
   planner: AgentId;
   coder: AgentId;
   reviewer: AgentId;
+}
+
+export interface WorkflowPreset {
+  id: string;
+  title: string;
+  description: string;
+  goal: string;
+  defaultCwd: string;
+  roles: PipelineRoles;
+  maxLoops: number;
+  category: 'youtube' | 'general';
 }
 
 export type MessageSender = AgentId | 'user' | 'system';

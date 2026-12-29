@@ -1,4 +1,7 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import path from 'node:path';
 import type { AdapterMode, AgentId, RunEvent, RunResult } from '@great-ai/shared';
 
 export interface SubprocessParams {
@@ -13,6 +16,79 @@ export interface SubprocessParams {
 }
 
 const DEFAULT_KILL_GRACE_MS = 1500;
+
+export function expandHomePath(inputPath?: string): string {
+  const trimmed = inputPath?.trim();
+  if (!trimmed) {
+    return process.cwd();
+  }
+  if (trimmed === '~') {
+    return homedir();
+  }
+  if (trimmed.startsWith('~/') || trimmed.startsWith('~\\')) {
+    return path.join(homedir(), trimmed.slice(2));
+  }
+  return trimmed;
+}
+
+export function splitExtraArgs(raw?: string): string[] {
+  const trimmed = raw?.trim();
+  if (!trimmed) return [];
+
+  const result: string[] = [];
+  let current = '';
+  let quote: '"' | "'" | null = null;
+  let escaping = false;
+
+  for (const ch of trimmed) {
+    if (escaping) {
+      current += ch;
+      escaping = false;
+      continue;
+    }
+
+    if (ch === '\\' && quote !== "'") {
+      escaping = true;
+      continue;
+    }
+
+    if (quote) {
+      if (ch === quote) {
+        quote = null;
+      } else {
+        current += ch;
+      }
+      continue;
+    }
+
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+
+    if (/\s/.test(ch)) {
+      if (current.length > 0) {
+        result.push(current);
+        current = '';
+      }
+      continue;
+    }
+
+    current += ch;
+  }
+
+  if (current.length > 0) {
+    result.push(current);
+  }
+
+  return result;
+}
+
+function shouldUseShellOnWindows(command: string): boolean {
+  if (process.platform !== 'win32') return false;
+  const lower = command.toLowerCase();
+  return lower.endsWith('.cmd') || lower.endsWith('.bat') || !path.extname(lower);
+}
 
 export async function resolveExecutable(command: string): Promise<string | null> {
   const finder = process.platform === 'win32' ? 'where' : 'which';
@@ -84,6 +160,7 @@ export async function getCommandVersion(
     try {
       child = spawn(command, args, {
         stdio: ['ignore', 'pipe', 'pipe'],
+        shell: shouldUseShellOnWindows(command),
       });
     } catch {
       finish(undefined);
@@ -126,6 +203,7 @@ export async function getCommandVersion(
 export async function runSubprocess(params: SubprocessParams): Promise<RunResult> {
   const { agent, mode, command, args, cwd, onEvent, signal, timeoutMs } = params;
   const startedAt = Date.now();
+  const resolvedCwd = expandHomePath(cwd);
 
   const emit = (event: RunEvent) => {
     onEvent?.(event);
@@ -170,6 +248,36 @@ export async function runSubprocess(params: SubprocessParams): Promise<RunResult
     };
   }
 
+  if (!existsSync(resolvedCwd)) {
+    const durationMs = Date.now() - startedAt;
+    const stderr = `작업 폴더를 찾을 수 없습니다: '${resolvedCwd}'. 폴더를 먼저 생성하거나 존재하는 경로를 선택하세요.`;
+    emit({
+      type: 'stderr',
+      agent,
+      chunk: stderr,
+      timestamp: new Date().toISOString(),
+    });
+    emit({
+      type: 'exit',
+      agent,
+      exitCode: null,
+      durationMs,
+      aborted: false,
+      timestamp: new Date().toISOString(),
+    });
+    return {
+      agent,
+      mode,
+      command,
+      args,
+      stdout: '',
+      stderr,
+      exitCode: null,
+      durationMs,
+      aborted: false,
+    };
+  }
+
   return new Promise((resolve) => {
     let stdout = '';
     let stderr = '';
@@ -181,8 +289,9 @@ export async function runSubprocess(params: SubprocessParams): Promise<RunResult
     let child;
     try {
       child = spawn(command, args, {
-        cwd: cwd || process.cwd(),
+        cwd: resolvedCwd,
         stdio: ['ignore', 'pipe', 'pipe'],
+        shell: shouldUseShellOnWindows(command),
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
