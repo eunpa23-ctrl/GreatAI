@@ -6,10 +6,11 @@
     "build": "pnpm --filter @great-ai/shared build && pnpm --filter @great-ai/server build && pnpm --filter @great-ai/web build",
     "typecheck": "pnpm --filter @great-ai/shared typecheck && pnpm --filter @great-ai/server typecheck && pnpm --filter @great-ai/web typecheck",
     "test": "pnpm --filter @great-ai/server test",
-    "dev": "pnpm --parallel --filter @great-ai/server --filter @great-ai/web dev",
+    "postinstall": "pnpm --filter @great-ai/shared build",
+    "dev": "pnpm --filter @great-ai/shared build && pnpm --parallel --filter @great-ai/server --filter @great-ai/web dev",
     "dev:server": "pnpm --filter @great-ai/server dev",
     "dev:web": "pnpm --filter @great-ai/web dev",
-    "doctor": "pnpm --filter @great-ai/server run doctor"
+    "doctor": "pnpm --filter @great-ai/shared build && pnpm --filter @great-ai/server run doctor"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
