@@ -116,3 +116,7 @@ pnpm run doctor  # 로컬 CLI 진단 리포트 출력
   지정한 `cwd` 폴더를 먼저 PC에 생성하고 Git 프로젝트라면 `git init` 후 다시 시도하세요.
 - **Windows에서 CLI를 찾지 못할 때**  
   터미널을 새로 열어 `codex --version`, `agy --version`, `claude --version`이 각각 동작하는지 확인하거나, `GREAT_AI_*_BIN` 환경변수에 전체 경로를 지정하세요.
+## 바탕화면 바로가기 만들기 (Windows)
+
+`scripts\create-desktop-shortcut.bat` 를 더블클릭하면 바탕화면에 `GreatAI` 바로가기가 생깁니다.
+바로가기를 실행하면 `scripts\start.bat` 이 돌아가며 서버가 시작됩니다. 이후 브라우저에서 http://localhost:5173 을 여세요.
