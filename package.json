@@ -1,0 +1,19 @@
+{
+  "name": "great-ai",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm --filter @great-ai/shared build && pnpm --filter @great-ai/server build && pnpm --filter @great-ai/web build",
+    "typecheck": "pnpm --filter @great-ai/shared typecheck && pnpm --filter @great-ai/server typecheck && pnpm --filter @great-ai/web typecheck",
+    "test": "pnpm --filter @great-ai/server test",
+    "dev:server": "pnpm --filter @great-ai/server dev",
+    "dev:web": "pnpm --filter @great-ai/web dev",
+    "doctor": "pnpm --filter @great-ai/server run doctor"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
