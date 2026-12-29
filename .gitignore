@@ -3,5 +3,6 @@ dist/
 .env
 .env.*
 *.db
+.great-ai/
 coverage/
 .DS_Store

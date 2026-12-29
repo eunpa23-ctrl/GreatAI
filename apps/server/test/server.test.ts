@@ -14,14 +14,14 @@ describe('GreatAI server routes', () => {
   });
 
   it('GET /api/health returns service status', async () => {
-    app = await buildServer();
+    app = await buildServer({ dbPath: ':memory:' });
     const res = await app.inject({ method: 'GET', url: '/api/health' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ ok: true, service: 'great-ai-server' });
   });
 
   it('GET /api/doctor?mode=mock reports all agents ready', async () => {
-    app = await buildServer();
+    app = await buildServer({ dbPath: ':memory:' });
     const res = await app.inject({ method: 'GET', url: '/api/doctor?mode=mock' });
     expect(res.statusCode).toBe(200);
     const body = res.json<DoctorReport>();
@@ -31,7 +31,7 @@ describe('GreatAI server routes', () => {
   });
 
   it('GET /api/doctor?mode=cli returns structured health report', async () => {
-    app = await buildServer();
+    app = await buildServer({ dbPath: ':memory:' });
     const res = await app.inject({ method: 'GET', url: '/api/doctor?mode=cli' });
     expect(res.statusCode).toBe(200);
     const body = res.json<DoctorReport>();
@@ -41,7 +41,7 @@ describe('GreatAI server routes', () => {
   });
 
   it('POST /api/adapters/run executes mock adapter', async () => {
-    app = await buildServer();
+    app = await buildServer({ dbPath: ':memory:' });
     const res = await app.inject({
       method: 'POST',
       url: '/api/adapters/run',
@@ -60,7 +60,7 @@ describe('GreatAI server routes', () => {
   });
 
   it('POST /api/adapters/run returns 400 on invalid input', async () => {
-    app = await buildServer();
+    app = await buildServer({ dbPath: ':memory:' });
 
     const invalidAgent = await app.inject({
       method: 'POST',

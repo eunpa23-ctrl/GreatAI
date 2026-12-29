@@ -7,59 +7,100 @@ const AGENT_LABELS: Record<AgentId, string> = {
   claude: 'Claude Code',
 };
 
-function buildMockHandoff(id: AgentId): HandoffPayload {
+function buildMockResponse(id: AgentId, prompt: string): { lines: string[]; handoff: HandoffPayload } {
+  const shortPrompt = prompt.trim().slice(0, 80);
+
   if (id === 'codex') {
     return {
-      next: 'agy',
-      status: 'continue',
-      summary: '요청 분석 및 구현 작업 지시서 생성 완료',
-      instruction: '명세에 따라 모듈을 구현하고 단위 테스트를 실행한 뒤 결과를 공유하세요.',
+      lines: [
+        `[Mock Codex] 요청을 분석했습니다: "${shortPrompt}"\n`,
+        '1. 작업 범위를 모듈 단위로 분리했습니다.\n',
+        '2. Antigravity가 구현할 명세와 검증 기준을 정리했습니다.\n\n',
+      ],
+      handoff: {
+        next: 'agy',
+        status: 'continue',
+        summary: '요청 분석 및 구현 작업 지시서 생성 완료',
+        instruction: '명세에 따라 1차 구현을 진행하고 단위 테스트를 실행한 뒤 결과를 공유하세요.',
+      },
     };
   }
+
   if (id === 'agy') {
+    const isRevision = prompt.includes('검수 피드백') || prompt.includes('수정 지시');
+    if (isRevision) {
+      return {
+        lines: [
+          `[Mock Antigravity] 검수 피드백을 반영해 코드를 수정하고 테스트를 재실행했습니다 (재검수 요청).\n`,
+          '- 지적된 예외 처리 및 입력 검증 로직을 보강했습니다.\n',
+          '- 단위 테스트 재실행 결과 모두 통과했습니다.\n\n',
+        ],
+        handoff: {
+          next: 'claude',
+          status: 'continue',
+          summary: '검수 피드백 반영 및 재검수 요청',
+          instruction: '수정된 구현과 테스트 결과를 재검수하고 최종 승인 여부를 판정하세요.',
+        },
+      };
+    }
+
     return {
-      next: 'claude',
-      status: 'continue',
-      summary: '모듈 구현 및 테스트 실행 완료',
-      instruction: '변경된 코드와 테스트 결과를 검수하고 수정 사항 또는 최종 승인 여부를 판정하세요.',
+      lines: [
+        `[Mock Antigravity] 1차 구현을 완료하고 단위 테스트를 실행했습니다: "${shortPrompt}"\n`,
+        '- 관련 소스 파일을 생성/수정했습니다.\n',
+        '- 로컬 단위 테스트 통과를 시뮬레이션했습니다.\n\n',
+      ],
+      handoff: {
+        next: 'claude',
+        status: 'continue',
+        summary: '1차 구현 및 테스트 완료',
+        instruction: '1차 구현 결과와 git diff를 검수하고 보완할 점이 있으면 수정 지시를 내려주세요.',
+      },
     };
   }
+
+  // Claude Code reviewer
+  const isFirstReview =
+    prompt.includes('1차 구현') &&
+    !prompt.includes('재검수 요청') &&
+    !prompt.includes('검수 피드백을 반영');
+
+  if (isFirstReview) {
+    return {
+      lines: [
+        '[Mock Claude Code] 1차 구현 결과를 검수했습니다.\n',
+        '검수 피드백: 예외 처리 및 입력 검증 2건 보완이 필요합니다 (수정 지시).\n',
+        '1. 빈 입력 또는 잘못된 형식에 대한 방어 코드 추가\n',
+        '2. 실패 시 사용자 친화적인 오류 메시지 반환\n\n',
+      ],
+      handoff: {
+        next: 'agy',
+        status: 'continue',
+        summary: '검수 피드백 2건 발견 — 수정 지시',
+        instruction: '검수 피드백 2건(예외 처리 보강, 입력 검증 추가)을 반영한 뒤 테스트를 다시 실행하고 재검수를 요청하세요.',
+      },
+    };
+  }
+
   return {
-    next: 'done',
-    status: 'done',
-    summary: '검수 완료 및 최종 승인',
-    instruction: '모든 요구사항과 테스트 통과를 확인했습니다. 사용자에게 결과를 보고합니다.',
+    lines: [
+      `[Mock Claude Code] 결과물 검수를 진행했습니다: "${shortPrompt}"\n`,
+      '- 예외 처리와 요구사항 충족 여부를 확인했습니다.\n',
+      '✅ 최종 승인합니다.\n\n',
+    ],
+    handoff: {
+      next: 'done',
+      status: 'done',
+      summary: '검수 완료 및 최종 승인',
+      instruction: '모든 요구사항과 테스트 통과를 확인했습니다. 사용자에게 최종 결과를 보고합니다.',
+    },
   };
 }
 
 function buildMockChunks(id: AgentId, prompt: string): string[] {
-  const shortPrompt = prompt.trim().slice(0, 80);
-  const handoff = JSON.stringify(buildMockHandoff(id), null, 2);
-
-  if (id === 'codex') {
-    return [
-      `[Mock Codex] 요청을 분석했습니다: "${shortPrompt}"\n`,
-      '1. 작업 범위를 모듈 단위로 분리했습니다.\n',
-      '2. Antigravity가 구현할 명세와 검증 기준을 정리했습니다.\n\n',
-      `\`\`\`json\n${handoff}\n\`\`\`\n`,
-    ];
-  }
-
-  if (id === 'agy') {
-    return [
-      `[Mock Antigravity] 지시사항을 바탕으로 작업을 수행했습니다: "${shortPrompt}"\n`,
-      '- 관련 소스 파일을 생성/수정했습니다.\n',
-      '- 로컬 테스트 통과를 시뮬레이션했습니다.\n\n',
-      `\`\`\`json\n${handoff}\n\`\`\`\n`,
-    ];
-  }
-
-  return [
-    `[Mock Claude Code] 결과물 검수를 진행했습니다: "${shortPrompt}"\n`,
-    '- 예외 처리와 요구사항 충족 여부를 확인했습니다.\n',
-    '- 테스트 결과가 정상이며 최종 승인합니다.\n\n',
-    `\`\`\`json\n${handoff}\n\`\`\`\n`,
-  ];
+  const { lines, handoff } = buildMockResponse(id, prompt);
+  const handoffJson = JSON.stringify(handoff, null, 2);
+  return [...lines, `\`\`\`json\n${handoffJson}\n\`\`\`\n`];
 }
 
 function delay(ms: number, signal?: AbortSignal): Promise<boolean> {
